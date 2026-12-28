@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://rwsintikzmcljqyjpgef.supabase.co; base-uri 'none'; form-action 'none'">
+<title>Stockyard ops</title>
+<style>
+/* Colours are the app's own (apps/mobile/src/lib/theme.ts). */
+:root {
+  color-scheme: dark;
+  --bg: #191919; --raised: #262628; --line: rgba(255,255,255,.1);
+  --text: #f5f6f8; --muted: #9aa0a9; --accent: #12a3fc; --on-accent: #06131f;
+  --track: rgba(18,163,252,.2); --warn: #fbb315; --warn-track: rgba(251,179,21,.2);
+  --over: #ef5b55; --over-track: rgba(239,91,85,.22);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f7f2ea; --raised: #fffcf8; --line: rgba(120,95,50,.22);
+    --text: #0b2a52; --muted: #6b655b; --accent: #0071b4; --on-accent: #fff;
+    --track: rgba(0,113,180,.16); --warn: #b87a00; --warn-track: rgba(184,122,0,.18);
+    --over: #c9342c; --over-track: rgba(201,52,44,.16);
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 Inter, system-ui, -apple-system, sans-serif; }
+main, header { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+header { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding-block: 20px; }
+h1 { font-size: 17px; margin: 0 auto 0 0; }
+h2 { font-size: 20px; line-height: 1.3; margin: 0; }
+h3 { font-size: 15px; margin: 0; }
+p { margin: 0; }
+section { border-top: 1px solid var(--line); padding: 28px 0 36px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+button, input, select { font: inherit; color: inherit; }
+button { min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 8px; background: transparent; cursor: pointer; }
+button:hover { background: var(--raised); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.primary:hover { filter: brightness(1.08); }
+button.link { border: 0; padding: 6px 8px; color: var(--accent); }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.users { display: grid; grid-template-columns: 220px 1fr; gap: 32px; align-items: end; }
+.hero { font-size: 60px; line-height: 1; font-weight: 700; letter-spacing: -.02em; margin: 4px 0 8px; }
+.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; margin: 28px 0 0; }
+.stats dt { color: var(--muted); font-size: 13px; }
+.stats dd { margin: 2px 0 0; font-size: 22px; font-weight: 600; }
+.chart { position: relative; min-width: 0; }
+.chart svg { display: block; width: 100%; height: 170px; overflow: visible; touch-action: pan-y; }
+.chart text { fill: var(--muted); font-size: 12px; }
+.tip { position: absolute; top: 0; padding: 4px 10px; border-radius: 6px; background: var(--raised); border: 1px solid var(--line); font-size: 13px; pointer-events: none; white-space: nowrap; }
+.meter { display: grid; grid-template-columns: minmax(170px, 1.1fr) minmax(120px, 1.4fr) 190px 64px; gap: 6px 24px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+.meter:first-child { border-top: 0; }
+.bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--accent); }
+.near .bar { background: var(--warn-track); } .near .bar i { background: var(--warn); }
+.over .bar { background: var(--over-track); } .over .bar i { background: var(--over); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.note { list-style: none; margin: 0; padding: 0; }
+.note li { padding: 10px 0; border-top: 1px solid var(--line); display: flex; gap: 12px; justify-content: space-between; }
+.note li:first-child { border-top: 0; }
+.status { display: flex; gap: 10px; align-items: baseline; font-size: 17px; font-weight: 600; padding: 4px 0 24px; }
+.status.near span { color: var(--warn); } .status.over span { color: var(--over); } .status.ok span { color: var(--accent); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 500; font-size: 13px; color: var(--muted); }
+th, td { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th.num, td.num { text-align: right; }
+td:last-child, th:last-child { padding-right: 0; text-align: right; }
+.totals { display: flex; gap: 40px; flex-wrap: wrap; margin-bottom: 20px; }
+.totals b { display: block; font-size: 28px; line-height: 1.2; }
+form { display: grid; gap: 14px; }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+input, select { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--text); font-size: 16px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px; }
+.actions .link { margin-right: auto; color: var(--over); }
+.error { color: var(--over); }
+#login { max-width: 360px; margin: 12vh auto 0; }
+#login h2 { margin-bottom: 4px; }
+#login form { margin-top: 24px; }
+dialog { width: min(460px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); padding: 24px; }
+dialog::backdrop { background: rgba(0,0,0,.55); }
+dialog h2 { margin-bottom: 16px; }
+@media (max-width: 760px) {
+  .users { grid-template-columns: 1fr; gap: 20px; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .meter { grid-template-columns: 1fr auto; }
+  .meter .bar { grid-column: 1 / -1; order: 3; }
+  .meter .num { text-align: left; order: 4; }
+  .meter button { order: 2; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Stockyard ops</h1>
+  <span id="updated" class="muted small" role="status"></span>
+  <button id="refresh" hidden>Refresh</button>
+  <button id="signout" hidden>Sign out</button>
+</header>
+
+<main id="login" hidden>
+  <h2>Sign in</h2>
+  <p class="muted">Use the dashboard login, or the email of a Stockyard account with access.</p>
+  <form id="login-form">
+    <label>Username or email <input name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="error" role="alert"></p>
+    <button class="primary">Sign in</button>
+  </form>
+</main>
+
+<main id="app" hidden>
+  <div id="status" class="status"></div>
+  <section>
+    <div class="users">
+      <div>
+        <h2>Users</h2>
+        <div class="hero" id="total"></div>
+        <p class="muted small" id="growth"></p>
+      </div>
+      <div class="chart" id="chart"></div>
+    </div>
+    <dl class="stats" id="stats"></dl>
+  </section>
+  <section>
+    <div class="head"><h2>Plan limits</h2></div>
+    <div id="meters"></div>
+  </section>
+  <section>
+    <div class="head"><h2>Costs</h2><button id="add">Add a cost</button></div>
+    <div class="totals" id="totals"></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Service</th><th>Plan</th><th class="num">Price</th><th class="num">Per month</th><th>Renews</th><th><span hidden>Edit</span></th></tr></thead>
+      <tbody id="services"></tbody>
+    </table></div>
+  </section>
+  <section>
+    <div class="head"><h2>Recent alerts</h2></div>
+    <ul class="note" id="alerts"></ul>
+  </section>
+</main>
+<main id="problem" hidden><p class="error" role="alert"></p></main>
+
+<dialog id="service-dialog"><form method="dialog">
+  <h2></h2>
+  <label>Name <input name="name" maxlength="60" required></label>
+  <div class="two">
+    <label>Plan <input name="plan" maxlength="60"></label>
+    <label>Status <select name="status"><option value="active">Paying now</option><option value="planned">Planned</option></select></label>
+  </div>
+  <div class="two">
+    <label>Price in dollars <input name="cost" type="number" min="0" step="0.01" required></label>
+    <label>Billed <select name="period"><option value="month">Monthly</option><option value="year">Yearly</option></select></label>
+  </div>
+  <label>Next renewal (optional) <input name="renews" type="date"></label>
+  <label>Note <input name="note" maxlength="300"></label>
+  <p class="error" role="alert"></p>
+  <div class="actions"><button type="button" class="link" data-delete>Delete</button><button type="button" data-close>Cancel</button><button class="primary">Save</button></div>
+</form></dialog>
+
+<dialog id="meter-dialog"><form method="dialog">
+  <h2></h2>
+  <p class="muted small" data-note></p>
+  <label data-value-label><span></span> <input name="value" type="number" min="0" step="any"></label>
+  <div class="two">
+    <label data-limit-label><span></span> <input name="limit" type="number" min="0" step="any"></label>
+    <label>Warn at (%) <input name="warn" type="number" min="1" max="100" step="1" required></label>
+  </div>
+  <p class="error" role="alert"></p>
+  <div class="actions"><button type="button" data-close>Cancel</button><button class="primary">Save</button></div>
+</form></dialog>
+
+<script>
+'use strict';
+const URL_ = 'https://rwsintikzmcljqyjpgef.supabase.co', KEY = 'sb_publishable_Zu2sqec8izDfjONAbD7xSA_BhuSsLEq';
+const $ = (s, el = document) => el.querySelector(s);
+// Every value reaches the page as text, never as HTML.
+function h(tag, attrs = {}, ...kids) {
+  const svg = ['svg', 'path', 'line', 'circle', 'text', 'rect'].includes(tag);
+  const el = svg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k.startsWith('on') ? el.addEventListener(k.slice(2), v) : el.setAttribute(k, v);
+  el.append(...kids.filter((k) => k !== null && k !== undefined));
+  return el;
+}
+
+/* ── session: kept for this tab only ── */
+let session = JSON.parse(sessionStorage.getItem('ops') || 'null');
+const keep = (s) => { session = s; s ? sessionStorage.setItem('ops', JSON.stringify(s)) : sessionStorage.removeItem('ops'); };
+async function auth(grant, body) {
+  const res = await fetch(`${URL_}/auth/v1/token?grant_type=${grant}`, {
+    method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.msg || data.error_description || `Sign-in failed (${res.status})`), { status: res.status });
+  keep({ access: data.access_token, refresh: data.refresh_token });
+}
+let renewing = null;
+async function rpc(name, args = {}, retried = false) {
+  const res = await fetch(`${URL_}/rest/v1/rpc/${name}`, {
+    method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${session.access}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args) });
+  if (res.status === 401 && !retried) {
+    renewing ??= auth('refresh_token', { refresh_token: session.refresh }).finally(() => { renewing = null; });
+    try { await renewing; } catch (e) { if (e.status) { keep(null); show('login'); } throw e; }
+    return rpc(name, args, true);
+  }
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok) throw Object.assign(new Error(data?.message || `Request failed (${res.status})`), { code: data?.code });
+  return data;
+}
+
+/* ── formatting ── */
+const nf = (n, d = 0) => Number(n).toLocaleString('en-US', { maximumFractionDigits: d });
+const usd = (c) => (c / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+const BYTES = 1024 * 1024;
+const amount = (v, unit) => unit === 'cents' ? usd(v) : unit === 'bytes'
+  ? (v >= 1024 * BYTES ? `${nf(v / 1024 / BYTES, 2)} GB` : `${nf(v / BYTES, 1)} MB`) : nf(v);
+const PER = { day: ' a day', minute: ' a minute', month: ' a month', total: '' };
+const day = (d, opts = { month: 'short', day: 'numeric' }) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', opts);
+const people = (n) => `${nf(n)} ${n === 1 ? 'person' : 'people'}`;
+function ago(iso) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} days ago`;
+}
+const monthly = (s) => s.period === 'year' ? s.cost_cents / 12 : s.cost_cents;
+
+/* ── what needs attention ── */
+// A daily count from before yesterday, or a typed number from an earlier month, says nothing about now.
+function current(m, today) {
+  if (m.value === null) return false;
+  if (m.source === 'manual') return m.day.slice(0, 7) === today.slice(0, 7);
+  return (new Date(today) - new Date(m.day)) / 864e5 <= 1;
+}
+function level(m, today) {
+  if (!m.limit_value || !current(m, today)) return 'none';
+  const pct = m.value / m.limit_value * 100;
+  return pct >= 100 ? 'over' : pct >= m.warn_pct ? 'near' : 'ok';
+}
+
+let data = null;
+function render() {
+  const { users: u, meters, services, today } = data;
+  $('#updated').textContent = data.collected_at ? `Limits read ${ago(data.collected_at)}` : 'Limits not read yet';
+
+  const flagged = meters.filter((m) => ['near', 'over'].includes(level(m, today)));
+  const unread = meters.filter((m) => !current(m, today)).length;
+  const st = $('#status');
+  st.className = 'status ' + (flagged.some((m) => level(m, today) === 'over') ? 'over' : flagged.length ? 'near' : 'ok');
+  st.replaceChildren(h('span', { 'aria-hidden': 'true' }, flagged.length ? '▲' : '●'), h('p', {}, flagged.length
+    ? `${flagged.length} of ${meters.length} limits ${flagged.length === 1 ? 'needs' : 'need'} a look: ${flagged.map((m) => `${m.provider} ${m.label.toLowerCase()}`).join(', ')}`
+    : unread === meters.length ? 'No limits have been read yet'
+    : `Nothing is close to its limit${unread ? `. ${unread} of ${meters.length} have no current reading` : ''}`));
+
+  $('#total').textContent = nf(u.total);
+  $('#growth').textContent = `${nf(u.new_7d)} new this week, ${nf(u.new_prev_7d)} the week before`;
+  $('#stats').replaceChildren(...[
+    ['Signed in, 7 days', u.active_7d], ['Signed in, 30 days', u.active_30d], ['Had a trade, 7 days', u.traders_7d],
+    ['In a league now', u.in_league], ['Not in a league', u.no_league],
+  ].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, nf(v)))));
+  drawSignups(data.signups);
+
+  $('#meters').replaceChildren(...meters.map((m) => {
+    const lv = level(m, today), now = current(m, today), pct = m.limit_value && now ? m.value / m.limit_value * 100 : null;
+    const reading = now ? amount(m.value, m.unit) + (m.limit_value ? ` of ${amount(m.limit_value, m.unit)}${PER[m.per]}` : '')
+      : m.value !== null ? `${amount(m.value, m.unit)} on ${day(m.day)}` : m.source === 'manual' ? 'Type in a reading' : 'No reading yet';
+    const word = lv === 'over' ? '▲ At the limit, ' : lv === 'near' ? '▲ Getting close, ' : '';
+    return h('div', { class: `meter ${lv}` },
+      h('div', {}, h('h3', {}, m.label), h('p', { class: 'muted small' }, m.provider)),
+      h('div', { class: 'bar', role: 'img', 'aria-label': pct === null ? 'No current reading' : `${Math.floor(pct)}% of the limit` },
+        h('i', { style: `width:${Math.min(100, pct ?? 0)}%` })),
+      h('div', { class: 'num' }, h('div', {}, reading), h('div', { class: 'muted small' }, pct === null ? '' : word + (pct > 0 && pct < 1 ? 'under 1%' : `${Math.floor(pct)}%`))),
+      h('button', { class: 'link', 'aria-label': `Edit ${m.provider} ${m.label}`, onclick: () => editMeter(m) }, 'Edit'));
+  }));
+
+  const sum = (st) => services.filter((s) => s.status === st).reduce((t, s) => t + monthly(s), 0);
+  const now = sum('active'), planned = sum('planned');
+  $('#totals').replaceChildren(h('p', {}, h('b', {}, usd(now)), h('span', { class: 'muted' }, 'a month now')),
+    planned ? h('p', {}, h('b', {}, usd(now + planned)), h('span', { class: 'muted' }, 'a month with what is planned')) : null,
+    u.total ? h('p', {}, h('b', {}, usd(now / u.total)), h('span', { class: 'muted' }, 'a month per user')) : null);
+  $('#services').replaceChildren(...services.map((s) => h('tr', {},
+    h('td', {}, h('div', {}, s.name), s.note ? h('div', { class: 'muted small' }, s.note) : null),
+    h('td', {}, s.status === 'planned' ? `${s.plan} (planned)` : s.plan),
+    h('td', { class: 'num' }, s.cost_cents ? `${usd(s.cost_cents)}/${s.period}` : 'Free'),
+    h('td', { class: 'num' }, usd(monthly(s))),
+    h('td', {}, s.renews_on ? day(s.renews_on, { month: 'short', day: 'numeric', year: 'numeric' }) : s.cost_cents && s.status === 'active' ? 'Not set' : ''),
+    h('td', {}, h('button', { class: 'link', 'aria-label': `Edit ${s.name}`, onclick: () => editService(s) }, 'Edit')))));
+
+  $('#alerts').replaceChildren(...(data.alerts.length ? data.alerts.map((a) => h('li', {},
+    h('div', {}, h('div', {}, a.title), h('div', { class: 'muted small' }, a.body)),
+    h('span', { class: 'muted small' }, ago(a.created_at)))) : [h('li', { class: 'muted' }, 'No alerts yet. They also go to your phone.')]));
+}
+
+function drawSignups(pts) {
+  const box = $('#chart'), W = Math.max(280, box.clientWidth), H = 170, L = 34, R = 10, T = 12, B = 24;
+  const max = Math.max(4, ...pts.map((p) => p.total));
+  const step = [1, 2, 5].flatMap((k) => [0, 1, 2, 3, 4, 5, 6].map((e) => k * 10 ** e)).sort((a, b) => a - b).find((s) => max / s <= 4);
+  const top = Math.ceil(max / step) * step;
+  const x = (i) => L + i / (pts.length - 1) * (W - L - R), y = (v) => T + (1 - v / top) * (H - T - B);
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.total).toFixed(1)}`).join('');
+  const last = pts.length - 1;
+  const svg = h('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', tabindex: '0',
+    'aria-label': `Total users over 90 days, from ${nf(pts[0].total)} on ${day(pts[0].day)} to ${nf(pts[last].total)} today. Arrow keys read each day.` });
+  for (let v = 0; v <= top; v += step) svg.append(
+    h('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: 'var(--line)' }),
+    h('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, nf(v)));
+  svg.append(h('text', { x: L, y: H - 4 }, day(pts[0].day)), h('text', { x: W - R, y: H - 4, 'text-anchor': 'end' }, 'Today'),
+    h('path', { d: `${line}L${x(last)} ${y(0)}L${x(0)} ${y(0)}Z`, fill: 'var(--accent)', opacity: '.1' }),
+    h('path', { d: line, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  const cross = h('line', { y1: T, y2: H - B, stroke: 'var(--muted)', opacity: 0 });
+  const dot = h('circle', { r: 5, fill: 'var(--accent)', stroke: 'var(--bg)', 'stroke-width': 2, cx: x(last), cy: y(pts[last].total) });
+  const tip = h('div', { class: 'tip', hidden: '' });
+  svg.append(cross, dot);
+  let at = last;
+  const focus = (i) => {
+    at = Math.max(0, Math.min(last, i));
+    cross.setAttribute('x1', x(at)); cross.setAttribute('x2', x(at)); cross.setAttribute('opacity', 1);
+    dot.setAttribute('cx', x(at)); dot.setAttribute('cy', y(pts[at].total));
+    tip.textContent = `${day(pts[at].day)}: ${people(pts[at].total)}`;
+    tip.hidden = false;
+    const w = tip.offsetWidth;
+    tip.style.left = `${Math.max(0, Math.min(W - w, x(at) - w / 2))}px`;
+  };
+  const rest = () => { cross.setAttribute('opacity', 0); tip.hidden = true; dot.setAttribute('cx', x(last)); dot.setAttribute('cy', y(pts[last].total)); at = last; };
+  svg.addEventListener('pointermove', (e) => focus(Math.round((e.clientX - svg.getBoundingClientRect().left - L) / (W - L - R) * last)));
+  svg.addEventListener('pointerleave', rest);
+  svg.addEventListener('blur', rest);
+  svg.addEventListener('keydown', (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); focus(at + d); } });
+  box.replaceChildren(h('p', { class: 'muted small' }, 'Total users, last 90 days'), svg, tip);
+}
+
+/* ── editing ── */
+function openForm(dialog, title, onSave) {
+  const form = $('form', dialog);
+  $('h2', dialog).textContent = title;
+  $('.error', dialog).textContent = '';
+  $('[data-close]', dialog).onclick = () => dialog.close();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('.primary', dialog);
+    btn.disabled = true;
+    try { await onSave(form.elements); dialog.close(); await load(); }
+    catch (err) { $('.error', dialog).textContent = /duplicate key/.test(err.message) ? 'There is already a cost with that name.' : `Not saved: ${err.message}`; }
+    finally { btn.disabled = false; }
+  };
+  dialog.showModal();
+  return form.elements;
+}
+function editService(s) {
+  const dialog = $('#service-dialog');
+  const f = openForm(dialog, s ? `Edit ${s.name}` : 'Add a cost', (f) => rpc('ops_save_service', {
+    p_id: s?.id ?? null, p_name: f.name.value, p_plan: f.plan.value, p_cost_cents: Math.round(Number(f.cost.value) * 100),
+    p_period: f.period.value, p_renews_on: f.renews.value || null, p_status: f.status.value, p_note: f.note.value }));
+  f.name.value = s?.name ?? ''; f.plan.value = s?.plan ?? ''; f.cost.value = s ? s.cost_cents / 100 : '';
+  f.period.value = s?.period ?? 'month'; f.renews.value = s?.renews_on ?? ''; f.status.value = s?.status ?? 'active'; f.note.value = s?.note ?? '';
+  const del = $('[data-delete]', dialog);
+  del.hidden = !s;
+  del.textContent = 'Delete';
+  del.onclick = async () => {
+    if (del.textContent === 'Delete') { del.textContent = `Really delete ${s.name}?`; return; }
+    try { await rpc('ops_delete_service', { p_id: s.id }); dialog.close(); await load(); }
+    catch (err) { $('.error', dialog).textContent = `Not deleted: ${err.message}`; }
+  };
+}
+function editMeter(m) {
+  const dialog = $('#meter-dialog');
+  const scale = m.unit === 'bytes' ? BYTES : m.unit === 'cents' ? 100 : 1;
+  const unit = m.unit === 'bytes' ? ' (MB)' : m.unit === 'cents' ? ' (dollars)' : '';
+  const f = openForm(dialog, `${m.provider}: ${m.label.toLowerCase()}`, (f) => rpc('ops_save_meter', {
+    p_metric: m.metric, p_limit: Number(f.limit.value) > 0 ? Math.round(Number(f.limit.value) * scale) : null, p_warn_pct: Number(f.warn.value),
+    p_value: m.source === 'manual' && f.value.value !== '' ? Math.round(Number(f.value.value) * scale) : null }));
+  $('[data-note]', dialog).textContent = m.note;
+  $('[data-limit-label] span', dialog).textContent = `Limit${unit}`;
+  $('[data-value-label] span', dialog).textContent = `Reading today${unit}`;
+  $('[data-value-label]', dialog).hidden = m.source !== 'manual';
+  f.value.value = ''; f.limit.value = m.limit_value ? m.limit_value / scale : ''; f.warn.value = m.warn_pct;
+}
+
+/* ── flow ── */
+function show(which) {
+  for (const id of ['login', 'app', 'problem']) $('#' + id).hidden = id !== which;
+  $('#refresh').hidden = which === 'login'; $('#signout').hidden = which === 'login';
+  if (which !== 'app') $('#updated').textContent = '';
+}
+function problem(err) {
+  if (!session) return;
+  $('#problem p').textContent = err.code === '42501' ? 'This account does not have dashboard access.'
+    : err.code === 'PGRST202' ? 'The dashboard is not set up in the database yet.' : `Could not load the dashboard: ${err.message}`;
+  show('problem');
+}
+async function load() {
+  $('#refresh').disabled = true;
+  try { data = await rpc('ops_dashboard'); show('app'); render(); }
+  catch (err) { problem(err); }
+  finally { $('#refresh').disabled = false; }
+}
+$('#login-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target, btn = $('button', f);
+  btn.disabled = true; $('.error', f).textContent = '';
+  // The shared dashboard login is a name on our own domain; no mail is ever sent to it.
+  const who = f.elements.email.value.trim();
+  try { await auth('password', { email: who.includes('@') ? who : `${who.toLowerCase()}@stockyardleagues.com`, password: f.elements.password.value }); f.reset(); await load(); }
+  catch (err) { $('.error', f).textContent = err.message; }
+  finally { btn.disabled = false; }
+};
+$('#refresh').onclick = load;
+$('#add').onclick = () => editService(null);
+$('#signout').onclick = () => {
+  fetch(`${URL_}/auth/v1/logout?scope=local`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${session.access}` } }).catch(() => {});
+  keep(null); data = null; show('login');
+};
+let resize; addEventListener('resize', () => { clearTimeout(resize); resize = setTimeout(() => data && drawSignups(data.signups), 120); });
+setInterval(() => { if (session && data && !document.hidden && !$('dialog[open]')) load(); }, 5 * 60_000);
+session ? load() : show('login');
+</script>
+</body>
+</html>

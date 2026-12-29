@@ -76,18 +76,23 @@
      The climb the app draws on its intro screen
      (apps/mobile/src/components/IntroOverlay.tsx: CURVE, DRAW_MS 1250, an
      ease-out draw, the fill blooming in once the line is ~45% across).
-     `data-end` is how far across the box the line runs before it lands. */
+     `data-end` is how far across the box the bull stands; past it the line
+     carries on to the right edge (TAIL, over the width that is left). */
   var CURVE = [
     [0, .3], [.06, .26], [.12, .34], [.19, .31], [.26, .42], [.32, .38], [.38, .36],
     [.45, .48], [.52, .44], [.58, .56], [.64, .62], [.7, .55], [.76, .68], [.82, .64],
     [.88, .78], [.94, .86], [1, .94]
   ];
+  var TAIL = [[.3, .93], [.5, .85], [.68, .9], [.84, .97], [1, 1]];
   var DRAW_MS = 1250;
   var lineId = 0;
 
   function linePoints(w, h, end) {
     var pad = 4;
-    return CURVE.map(function (p) { return [p[0] * w * end, pad + (1 - p[1]) * (h - pad * 2)]; });
+    function y(v) { return pad + (1 - v) * (h - pad * 2); }
+    var pts = CURVE.map(function (p) { return [p[0] * w * end, y(p[1])]; });
+    if (end < 1) TAIL.forEach(function (p) { pts.push([w * (end + (1 - end) * p[0]), y(p[1])]); });
+    return pts;
   }
   function pathOf(pts) {
     return pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
@@ -122,7 +127,7 @@
       '<stop offset="1" stop-color="#22C55E" stop-opacity="0"/></linearGradient></defs>' +
       '<path class="ml-area" fill="url(#' + id + ')" d="' + d + ' L' + last[0].toFixed(1) + ',' + h + ' L0,' + h + ' Z"/>' +
       '<path class="ml-stroke" d="' + d + '"/>';
-    return { stroke: svg.querySelector('.ml-stroke'), pts: pts, w: w, h: h };
+    return { stroke: svg.querySelector('.ml-stroke'), stand: pts[CURVE.length - 1], pts: pts, w: w, h: h };
   }
 
   function drawLine(svg, delay, onLand) {
@@ -148,19 +153,18 @@
     return built;
   }
 
-  /* ---------- hero: Mon..Fri, the bull stands on Friday's close ---------- */
+  /* ---------- hero: Mon..Fri, the bull stands on the line ---------- */
   var hero = $('.hero');
   var heroChart = $('.hero-chart');
   var heroSvg = $('.hero-chart .market-line');
 
   function placeHero(built) {
-    var last = built.pts[built.pts.length - 1];
+    var last = built.stand;
     var off = heroSvg.getBoundingClientRect().top - heroChart.getBoundingClientRect().top;
     heroChart.style.setProperty('--tx', last[0] + 'px');
     heroChart.style.setProperty('--ty', (off + last[1] + 3) + 'px');
-    var span = last[0];
     var gutter = parseFloat(getComputedStyle($('.hero-copy')).paddingLeft) + $('.hero-copy').getBoundingClientRect().left;
-    $$('.axis li', heroChart).forEach(function (li, i) { li.style.left = (gutter + (span - gutter) * i / 4) + 'px'; });
+    $$('.axis li', heroChart).forEach(function (li, i) { li.style.left = (gutter + (built.w - gutter * 2) * i / 4) + 'px'; });
   }
   // Wait for the display face: it sets the hero's height, and so the chart's.
   var fontsReady = document.fonts && document.fonts.ready

@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Join a Stockyard league</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<meta name="theme-color" content="#191919">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&display=swap" rel="stylesheet">
 <!--
   Static twin of supabase/functions/invite (which Supabase's free tier serves as
   text/plain, so it can never render). The code arrives as ?code=<CODE>; it is
@@ -12,22 +14,24 @@
   encodeURIComponent, so nothing from the URL can be injected as markup.
 -->
 <style>
-  body{font-family:-apple-system,system-ui,sans-serif;background:#0A0A0B;color:#F5F6F8;
-    display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:24px;text-align:center}
-  .card{background:#16181C;border:1px solid rgba(255,255,255,0.08);border-radius:22px;
-    padding:32px 28px;max-width:360px;width:100%}
-  h1{font-size:20px;font-weight:800;margin:0 0 6px}
-  p{color:#8A9099;font-size:14px;line-height:20px;margin:0 0 20px}
-  .code{background:#1E2128;border:1px solid rgba(255,255,255,0.08);border-radius:14px;
+  body{font-family:Figtree,-apple-system,system-ui,sans-serif;background:#191919;color:#F5F6F8;
+    display:flex;min-height:100vh;min-height:100dvh;box-sizing:border-box;flex-direction:column;align-items:center;justify-content:center;margin:0;padding:24px;text-align:center}
+  .mark{width:150px;height:auto;margin-bottom:-14px;position:relative}
+  .card{box-sizing:border-box;background:#1E1E20;border:1px solid rgba(255,255,255,0.08);border-radius:22px;
+    padding:32px 24px 24px;max-width:360px;width:100%}
+  h1{font-size:24px;letter-spacing:-.02em;font-weight:800;margin:0 0 6px}
+  p{color:#C2C8D2;font-size:15px;line-height:21px;margin:0 0 20px}
+  .code{background:#262628;border:1px solid rgba(255,255,255,0.08);border-radius:14px;
     padding:16px;font-size:28px;font-weight:800;letter-spacing:3px;user-select:all;-webkit-user-select:all}
   button,a.btn{display:block;width:100%;box-sizing:border-box;margin-top:14px;padding:14px;
-    border-radius:14px;border:0;font-size:15px;font-weight:800;cursor:pointer;text-decoration:none}
-  button{background:#2F80ED;color:#fff}
-  a.btn{background:transparent;color:#2F80ED;border:1px solid rgba(255,255,255,0.08)}
+    border-radius:16px;border:0;font-family:inherit;font-size:16px;font-weight:800;cursor:pointer;text-decoration:none}
+  button{background:#12A3FC;color:#fff}
+  a.btn{background:transparent;color:#12A3FC;border:2px solid #2E2E31}
   .hidden{display:none}
 </style>
 </head>
 <body>
+<img class="mark" src="/assets/helmets.webp" alt="" width="360" height="235">
 <div class="card">
   <div id="invite" class="hidden">
     <h1>You're invited to a league</h1>

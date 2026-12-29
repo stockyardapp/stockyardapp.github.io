@@ -1,6 +1,6 @@
 /* Stockyard marketing site. Progressive enhancement only: without this file
    every section still reads in full. It draws the market line where it
-   appears (the hero, the classic field, the close), runs the fantasy week on
+   appears (the hero, the classic field), runs the fantasy week on
    its one phone, and wires the two settings switches. */
 (function () {
   'use strict';
@@ -148,7 +148,7 @@
     return built;
   }
 
-  /* ---------- hero: Mon..Fri, the trophy stands on Friday's close ---------- */
+  /* ---------- hero: Mon..Fri, the bull stands on Friday's close ---------- */
   var hero = $('.hero');
   var heroChart = $('.hero-chart');
   var heroSvg = $('.hero-chart .market-line');
@@ -158,9 +158,6 @@
     var off = heroSvg.getBoundingClientRect().top - heroChart.getBoundingClientRect().top;
     heroChart.style.setProperty('--tx', last[0] + 'px');
     heroChart.style.setProperty('--ty', (off + last[1] + 3) + 'px');
-    // the week's result sits in the ground under Friday's close
-    heroChart.style.setProperty('--nx', (last[0] - 26) + 'px');
-    heroChart.style.setProperty('--ny', (off + last[1] + Math.max(96, built.h * .2)) + 'px');
     var span = last[0];
     var gutter = parseFloat(getComputedStyle($('.hero-copy')).paddingLeft) + $('.hero-copy').getBoundingClientRect().left;
     $$('.axis li', heroChart).forEach(function (li, i) { li.style.left = (gutter + (span - gutter) * i / 4) + 'px'; });
@@ -173,21 +170,10 @@
     placeHero(drawLine(heroSvg, reduce ? 0 : 150, function () { hero.classList.add('is-landed'); }));
   });
 
-  /* ---------- closing: the line lands on the trophy again ---------- */
+  /* ---------- closing: the herd walks up ---------- */
   var closing = $('.closing');
-  var closeSvg = $('.closing .market-line');
-  function placeClose(built) {
-    var last = built.pts[built.pts.length - 1];
-    var chart = $('.closing-chart');
-    chart.style.setProperty('--tx', last[0] + 'px');
-    var off = closeSvg.getBoundingClientRect().top - chart.getBoundingClientRect().top;
-    chart.style.setProperty('--ty', (off + last[1] + 3) + 'px');
-  }
-  placeClose(buildLine(closeSvg));
-  if (reduce) { closeSvg.classList.add('is-drawn'); closing.classList.add('is-landed'); }
-  else onView(closing, function () {
-    placeClose(drawLine(closeSvg, 100, function () { closing.classList.add('is-landed'); }));
-  }, 0.3);
+  if (reduce) closing.classList.add('is-landed');
+  else onView($('.herd'), function () { closing.classList.add('is-landed'); }, 0.2);
 
   /* ---------- the modes scoreboard counts in once ---------- */
   function countIn(nodes, dur, delay) {
@@ -327,12 +313,12 @@
   var fieldSvg = $('.field-svg');
   // Final returns match the showcase league's real standings screenshot.
   var RUNNERS = [
-    { name: 'samrivera', v: 14.19, cls: 'lead', seed: 3 },
-    { name: 'jordanmw', v: 11.12, cls: 'second', seed: 7 },
-    { name: 'priyar', v: 5.14, seed: 11 },
-    { name: 'lucasbr', v: 4.89, seed: 17 },
-    { name: 'devkapoor', v: 3.99, seed: 23 },
-    { name: 'ameliao', v: -5.9, cls: 'loss', seed: 29 }
+    { name: 'samrivera', bull: '09', v: 14.19, cls: 'lead', seed: 3 },
+    { name: 'jordanmw', bull: '07', v: 11.12, cls: 'second', seed: 7 },
+    { name: 'priyar', bull: '05', v: 5.14, seed: 11 },
+    { name: 'lucasbr', bull: '06', v: 4.89, seed: 17 },
+    { name: 'devkapoor', bull: '11', v: 3.99, seed: 23 },
+    { name: 'ameliao', bull: '04', v: -5.9, cls: 'loss', seed: 29 }
   ];
   var runnerPaths = [];
   function walk(r, t) {
@@ -344,18 +330,20 @@
   function buildField() {
     var box = fieldSvg.getBoundingClientRect();
     var w = box.width, h = box.height;
-    var head = $('.classic-head').getBoundingClientRect();
+    var copy = $('.classic-head').getBoundingClientRect();
     var narrow = narrowMQ.matches;
-    var x0 = head.left - box.left + parseFloat(getComputedStyle($('.classic-head')).paddingLeft);
-    var tagW = narrow ? 104 : 170;
+    var x0 = copy.left - box.left + parseFloat(getComputedStyle($('.classic-head')).paddingLeft);
+    var head = narrow ? 30 : 38;                 // the bull at each finish
+    var tagW = narrow ? 112 : 214;
     var x1 = w - x0 - tagW + (narrow ? 8 : 0);
+    var tight = x0 < 90;                          // no room left of the start for its label
     var lo = -11, hi = 16;
     function Y(v) { return 18 + (hi - v) / (hi - lo) * (h - 36); }
     fieldSvg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
     fieldSvg.innerHTML = '';
     // one reference only: where everyone started
     fieldSvg.appendChild(el('line', { class: 'base', x1: x0, x2: x1, y1: Y(0), y2: Y(0) }));
-    var o = el('text', { class: 'origin-label', x: narrow ? x0 : x0 - 14, y: Y(0) + (narrow ? 30 : 4), 'text-anchor': narrow ? 'start' : 'end' });
+    var o = el('text', { class: 'origin-label', x: tight ? x0 : x0 - 14, y: Y(0) + (tight ? 30 : 4), 'text-anchor': tight ? 'start' : 'end' });
     o.textContent = '$100,000';
     fieldSvg.appendChild(o);
     runnerPaths = [];
@@ -370,10 +358,12 @@
     });
     // tags at the finish, nudged apart so close finishes stay legible
     ends.sort(function (a, b) { return a.y - b.y; });
-    for (var k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 20) ends[k].y = ends[k - 1].y + 20;
+    if (narrow) ends = ends.filter(function (e) { return e.r.cls; });
+    var gap = head + 2;
+    for (var k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < gap) ends[k].y = ends[k - 1].y + gap;
     ends.forEach(function (e) {
-      if (narrow && !e.r.cls) return;
-      var t = el('text', { class: 'tag ' + (e.r.cls || ''), x: x1 + 12, y: e.y + 5 });
+      fieldSvg.appendChild(el('image', { class: 'tag', href: 'assets/bull-' + e.r.bull + '.webp', x: x1 + 4, y: e.y - head / 2, width: head, height: head }));
+      var t = el('text', { class: 'tag ' + (e.r.cls || ''), x: x1 + head + 12, y: e.y + 5 });
       var v = (e.r.v >= 0 ? '+' : MINUS) + Math.abs(e.r.v).toFixed(2) + '%';
       t.innerHTML = (narrow ? '' : e.r.name + ' ') + '<tspan class="v ' + (e.r.v >= 0 ? 'up' : 'dn') + '" fill="' + (e.r.v >= 0 ? '#22C55E' : '#EF4444') + '">' + v + '</tspan>';
       fieldSvg.appendChild(t);
@@ -396,12 +386,15 @@
   addScrubber($('#classic'), scrubField);
 
   /* ---------- solo: example balance ---------- */
-  var bal = $('#bal');
+  var bal = $('#bal'), soloVal = $('#solo-val');
   var chips = $$('.chips button');
   chips.forEach(function (b, i) {
     b.addEventListener('click', function () {
       chips.forEach(function (c) { c.setAttribute('aria-checked', String(c === b)); c.tabIndex = c === b ? 0 : -1; });
       bal.textContent = b.dataset.bal;
+      // the card keeps its return and restates its value from the new start
+      var start = Number(b.dataset.bal.replace(/\D/g, ''));
+      soloVal.textContent = '$' + Math.round(start * 1.14195).toLocaleString('en-US');
     });
     b.tabIndex = b.getAttribute('aria-checked') === 'true' ? 0 : -1;
     b.addEventListener('keydown', function (e) {
@@ -428,8 +421,6 @@
     clearTimeout(rt);
     rt = setTimeout(function () {
       placeHero(buildLine(heroSvg)); heroSvg.classList.add('is-drawn');
-      if (closeSvg.dataset.drawn || reduce) { placeClose(buildLine(closeSvg)); closeSvg.classList.add('is-drawn'); }
-      else placeClose(buildLine(closeSvg));
       buildField();
     }, 150);
   });
